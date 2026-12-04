@@ -247,7 +247,7 @@ export default function ViolaWorkbox(p:Props){
   </div>)}
   {p.busy&&<div className="vw-working" role="status"><span/><span/><span/><span className="zs-sr-only">Thinking</span></div>}
  </div>
- {distribution!==null&&<DistributeConversation text={distribution} onClose={()=>setDistribution(null)}/>}
+ {distribution!==null&&<DistributeConversation text={distribution} onClose={()=>setDistribution(null)} onStudio={async text=>{try{const account=await cloudRequest<{user_id:string}>('account.get');sessionStorage.setItem('zuri-studio-handoff',JSON.stringify({userId:account.user_id,text}));setDistribution(null);p.onClose();p.go({world:'rizz',tab:'Studio'});}catch{setError('Could not open this draft in Studio. Please try again.');}}}/>}
  {brief&&<AuraBrief format={brief} onOpen={(kind,id)=>{p.onClose();p.open(kind,id);}}/>}
  {rizzDraft!==null&&<RizzDraft initial={rizzDraft} onSaved={()=>{setRizzDraft(null);p.onClose();p.go({world:'rizz',tab:'Studio'});}}/>}
  {reference&&<MotionReference key={JSON.stringify(reference)} request={reference} onOpen={(kind,id)=>{p.onClose();p.open(kind,id);}}/>}
@@ -277,18 +277,18 @@ export default function ViolaWorkbox(p:Props){
   <input type="file" accept="image/*,video/*" hidden ref={mediaFile} onChange={e=>{attachMedia(e.currentTarget.files?.[0]);e.currentTarget.value='';}}/>
   <button type="button" disabled={p.busy} aria-label="Attach text note" title="Text note" onClick={()=>textFile.current?.click()}><AppGlyph name="note" size={19}/></button>
   <input type="file" accept=".txt,.md,text/plain,text/markdown" hidden ref={textFile} onChange={e=>{void attachNote(e.currentTarget.files?.[0]);e.currentTarget.value='';}}/>
-  <button type="button" disabled={p.busy} aria-expanded={capabilities} aria-label="Choose Pamoja context" onClick={()=>{setCapabilities(value=>!value);setMotionMenu(false);}}>@</button>
+  <button type="button" disabled={p.busy} aria-expanded={capabilities} aria-label="Choose Pamoja context" onClick={()=>{p.setInput(p.input.replace(/\s*$/, '')+' @');setCapabilities(false);setMotionMenu(false);input.current?.focus();}}>@</button>
   {p.assistant==='viola'?<><button type="button" disabled={p.busy} aria-label="Distribute to Rizz" title="Distribute" onClick={distribute}><AppGlyph name="rizz" size={18}/></button><button type="button" disabled={p.busy} aria-expanded={motionMenu} aria-label="Create in Motion" title="Create Motion" onClick={()=>{setMotionMenu(value=>!value);setCapabilities(false);}}><AppGlyph name="motion" size={18}/></button><button type="button" disabled={p.busy} aria-label="Record to Lore" title="Record to Lore" onClick={recordToLore}><AppGlyph name="lore" size={18}/></button></>:<button type="button" disabled={p.busy} aria-label="Add Aura Space context" title="Aura Space" onClick={addSpaceContext}><AppGlyph name="aura" size={18}/></button>}
  </div>
  {attachment&&<div className="vw-note-preview"><span>{attachment.name}</span><button type="button" onClick={()=>setAttachment(null)} aria-label="Remove note"><AppGlyph name="close" size={15}/></button></div>}
  {media&&<div className="vw-media-preview"><span>{media.file.type.startsWith('video/')?<video src={media.url} muted playsInline/>:<img src={media.url} alt="Attachment preview"/>}</span><small>{media.file.name}<br/>Private until you choose where it belongs.</small><button type="button" onClick={removeMedia} aria-label="Remove attachment"><AppGlyph name="close" size={15}/></button></div>}
- {capabilities&&<PamojaMentions onChoose={item=>{
+ {capabilities&&<PamojaMentions initialQuery={p.input.match(/(?:^|\s)@([a-z]+)$/i)?.[1]||''} onChoose={item=>{
   const context={kind:item.kind,id:item.id,label:item.title};
   if(item.imported||!validConversationContext(context)){setError('This item cannot be attached as conversation context yet. Open it in ZURI to check its details.');return;}
   if(!p.onContextSelect(context)){setError('You can attach up to four items. Remove one to add another.');return;}
-  p.setInput(p.input.replace(/(?:^|\s)@$/,'').trim());setError('');setCapabilities(false);input.current?.focus();
+  p.setInput(p.input.replace(/(?:^|\s)@[a-z]*$/i,'').trim());setError('');setCapabilities(false);input.current?.focus();
  }}/>}
  {motionMenu&&<div className="vw-motion-choices" aria-label="Create in Motion"><button type="button" onClick={()=>createMotion('ping')}>Create Ping</button><button type="button" onClick={()=>createMotion('event')}>Create Event</button><button type="button" onClick={()=>{p.onClose();p.open('new-task','new');}}>Add Planner task</button></div>}
- <form onSubmit={e=>{e.preventDefault();submit();}}><textarea ref={input} aria-label={p.assistant==='robert'?'Message Sanyu':'Message Viola'} placeholder="What do you wanna get done?" value={p.input} onChange={e=>{p.setInput(e.target.value);setApproval('');if(/(?:^|\s)@$/.test(e.target.value)){setCapabilities(true);setMotionMenu(false);}}} rows={2} maxLength={1500} required disabled={p.busy}/><button aria-label={p.assistant==='robert'?'Send to Sanyu':'Send to Viola'} disabled={p.busy||!p.input.trim()}><AppGlyph name="send" size={20}/></button></form></footer>
+ <form onSubmit={e=>{e.preventDefault();submit();}}><textarea ref={input} aria-label={p.assistant==='robert'?'Message Sanyu':'Message Viola'} placeholder="What do you wanna get done?" value={p.input} onChange={e=>{p.setInput(e.target.value);setApproval('');if(/(?:^|\s)@[a-z]{1,}$/i.test(e.target.value)){setCapabilities(true);setMotionMenu(false);}else setCapabilities(false);}} rows={2} maxLength={1500} required disabled={p.busy}/><button aria-label={p.assistant==='robert'?'Send to Sanyu':'Send to Viola'} disabled={p.busy||!p.input.trim()}><AppGlyph name="send" size={20}/></button></form></footer>
  </section></div>,document.body);
 }

@@ -49,13 +49,13 @@ export function CropPhotoInput({label,onChange,ratio=1,video=false,compact=false
  function openCrop(file:File){
   setImage(null);setZoom(1);setX(50);setY(50);setCropRatio(ratio);setDraft({file,url:URL.createObjectURL(file)});
  }
- function choose(file:File|undefined){
+ async function choose(file:File|undefined){
   if(!file)return;
   setError('');
-  if(file.type==='video/mp4'&&video){setSelected(file);onChange(file);return;}
+  if(file.type==='video/mp4'&&video){try{const copy=new File([await file.arrayBuffer()],file.name,{type:file.type,lastModified:file.lastModified});setSelected(copy);onChange(copy);}catch{setError('This file could not be read. Please choose it again.');}return;}
   if(file.type.startsWith('video/')){setError('Choose an MP4 video. Other video formats are not supported yet.');return;}
   if(!file.type.startsWith('image/')){setError('Choose a photo or a supported video.');return;}
-  setSelected(file);onChange(file);
+  try{const copy=new File([await file.arrayBuffer()],file.name,{type:file.type,lastModified:file.lastModified});setSelected(copy);onChange(copy);}catch{setError('This photo could not be read. Please choose it again.');}
  }
  async function crop(){
   if(!draft||!image||saving)return;
@@ -78,7 +78,7 @@ export function CropPhotoInput({label,onChange,ratio=1,video=false,compact=false
   finally{setSaving(false);}
  }
  return <>
-   {sourceFile?<button type="button" className="zs-text-button" onClick={()=>openCrop(sourceFile)}>Edit crop</button>:<><div className={'oc-photo-picker'+(compact?' oc-photo-picker-compact':'')}><span>{!compact&&<AppGlyph name={video?'Moments':'camera'} size={18}/>} {label}</span><div className="oc-media-sources"><label className={compact?'oc-media-icon':'zs-primary'} aria-label={'Take a photo for '+label}><AppGlyph name="camera" size={19}/>{!compact&&'Use camera'}<input type="file" accept="image/*" capture="environment" onChange={e=>{choose(e.currentTarget.files?.[0]);e.currentTarget.value='';}}/></label><label className={compact?'oc-media-icon':'zs-text-button'} aria-label={'Choose '+label+' from device'}><AppGlyph name="Moments" size={19}/>{!compact&&'Choose from device'}<input type="file" accept={video?'image/*,video/mp4':'image/*'} onChange={e=>{choose(e.currentTarget.files?.[0]);e.currentTarget.value='';}}/></label></div></div>{selected?.type.startsWith('image/')&&<div className="oc-photo-selected"><span>Full photo selected</span><button type="button" className="zs-text-button" onClick={()=>openCrop(selected)}>Edit crop</button></div>}</>}
+   {sourceFile?<button type="button" className="zs-text-button" onClick={()=>openCrop(sourceFile)}>Edit crop</button>:<><div className={'oc-photo-picker'+(compact?' oc-photo-picker-compact':'')}><span>{!compact&&<AppGlyph name={video?'Moments':'camera'} size={18}/>} {label}</span><div className="oc-media-sources"><label className={compact?'oc-media-icon':'zs-primary'} aria-label={'Take a photo for '+label}><AppGlyph name="camera" size={19}/>{!compact&&'Use camera'}<input type="file" accept="image/*" capture="environment" onChange={e=>{const input=e.currentTarget;void choose(input.files?.[0]).finally(()=>{input.value='';});}}/></label><label className={compact?'oc-media-icon':'zs-text-button'} aria-label={'Choose '+label+' from device'}><AppGlyph name="Moments" size={19}/>{!compact&&'Choose from device'}<input type="file" accept={video?'image/*,video/mp4':'image/*'} onChange={e=>{const input=e.currentTarget;void choose(input.files?.[0]).finally(()=>{input.value='';});}}/></label></div></div>{selected?.type.startsWith('image/')&&<div className="oc-photo-selected"><span>Full photo selected</span><button type="button" className="zs-text-button" onClick={()=>openCrop(selected)}>Edit crop</button></div>}</>}
    {preview&&selected&&<AttachmentPreview file={selected} onRemove={()=>{setSelected(null);onChange(null);}}/>}
    {error&&!draft&&<p role="alert">{error}</p>}
   {draft&&<Modal label="Crop photo" onClose={()=>{if(!saving)close();}}><div className="oc-crop-dialog">
