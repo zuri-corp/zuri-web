@@ -1,5 +1,6 @@
 {
   "framework": "vite",
+  "rewrites": [{"source": "/share", "destination": "/api/share"}],
   "installCommand": "npm ci",
   "buildCommand": "npm run build:standalone",
   "outputDirectory": "dist"
