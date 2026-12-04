@@ -2127,7 +2127,9 @@ async function aiRequest(request, forcedMode, actor, client, userClient, motionC
 		login: "/pamoja/login"
 	}, 401);
 	const conversation = input.input;
-	const activeContexts = input.mode === "viola" && input.contexts.length ? await loadConversationContexts(input.contexts, userClient) : [];
+	const institutional = input.assistant === "robert" && input.contexts.some((context) => context.kind === "space");
+	const permittedContexts = institutional ? input.contexts.filter((context) => context.kind === "space").slice(0, 1) : input.contexts;
+	const activeContexts = input.mode === "viola" && permittedContexts.length ? await loadConversationContexts(permittedContexts, userClient) : [];
 	let events = [], pings = [];
 	if (eventSearch) try {
 		events = await searchViolaEvents(latestUser, Date.now(), eventFollowup ? input.references.events : void 0, motionClient, userClient);
@@ -2192,7 +2194,7 @@ async function aiRequest(request, forcedMode, actor, client, userClient, motionC
 		}, 503);
 	}
 	let todayTasks = null;
-	if (input.mode === "viola" && /\b(?:what (?:am i|are my|is on my)|show (?:me )?my)\b.{0,35}\b(?:today|tasks|schedule|planner)\b/i.test(latestUser)) try {
+	if (!institutional && input.mode === "viola" && /\b(?:what (?:am i|are my|is on my)|show (?:me )?my)\b.{0,35}\b(?:today|tasks|schedule|planner)\b/i.test(latestUser)) try {
 		const { data, error } = await userClient.rpc("zuri_backend", {
 			action: "records.list",
 			payload: { kind: "task" }
@@ -2214,7 +2216,7 @@ async function aiRequest(request, forcedMode, actor, client, userClient, motionC
 		}, 503);
 	}
 	let pamojaContext = null;
-	const ownedKind = input.mode === "viola" ? latestUser.match(/\bmy\s+(spaces?|societ(?:y|ies)|channels?|chapters?|moments?)\b/i)?.[1]?.toLowerCase() : void 0;
+	const ownedKind = !institutional && input.mode === "viola" ? latestUser.match(/\bmy\s+(spaces?|societ(?:y|ies)|channels?|chapters?|moments?)\b/i)?.[1]?.toLowerCase() : void 0;
 	if (ownedKind) {
 		const kind = ownedKind.startsWith("societ") ? "society" : ownedKind.replace(/s$/, "");
 		const personal = kind === "chapter" || kind === "moment";

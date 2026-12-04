@@ -106,7 +106,7 @@ export default function Experience() {
   function switchAssistant(value:'viola'|'robert',context?:ConversationContext){
     aiEpoch.current++;try{sessionStorage.setItem('zuri-ai-workspace:'+aiWorkspace.assistant,JSON.stringify(aiWorkspace));}catch{/* The current conversation remains in memory. */}
     let next:ConversationWorkspace;try{next=readConversationWorkspace(JSON.parse(sessionStorage.getItem('zuri-ai-workspace:'+value)||'null'),value);}catch{next=createConversationWorkspace(value);}
-    if(context&&validConversationContext(context))next=replaceConversationContext(next,[context,...next.contexts]);
+    if(context&&validConversationContext(context)){if(value==='robert'&&context.kind==='space')next=createConversationWorkspace(value,context);else next=replaceConversationContext(next,[context,...next.contexts]);}
     setAssistant(value);setAIWorkspace(next);setAiMessages(next.turns);setAIIntent(null);setAiError('');setAiInput('');setAiBusy(false);setViolaSession(session=>session+1);
   }
   useEffect(()=>{const openSpace=(event:Event)=>{const detail=(event as CustomEvent).detail;if(!detail||typeof detail.id!=='string'||typeof detail.title!=='string')return;setCompactAssistant(true);switchAssistant('robert',{kind:'space',id:detail.id,label:detail.title});setAiInput(detail.owner?'Help me manage and grow this Space.':'What can you tell me about this Space?');setViola(true);};window.addEventListener('zuri-space-sanyu',openSpace);return()=>window.removeEventListener('zuri-space-sanyu',openSpace);});
