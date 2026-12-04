@@ -150,3 +150,4 @@
 .vw-host .vw-box .vw-user{margin-left:auto;background:color-mix(in srgb,var(--zs-accent,#aa88ee) 22%,var(--zs-surface,#303040));border-radius:18px 18px 5px 18px}
 .vw-host .vw-box .vw-ai-message{margin-right:auto;background:var(--zs-raised,#303040);border-radius:18px 18px 18px 5px}
 .vw-host .vw-box .vw-ai-message p{margin:0;color:inherit;line-height:1.55}
+.vw-history{display:flex;flex-direction:column;gap:6px;padding:12px;max-height:32%;overflow:auto;background:var(--zs-surface);color:var(--zs-text);border-bottom:1px solid var(--zs-border)}.vw-history button{padding:10px;border-radius:10px;background:var(--zs-raised);color:var(--zs-text);text-align:left}
