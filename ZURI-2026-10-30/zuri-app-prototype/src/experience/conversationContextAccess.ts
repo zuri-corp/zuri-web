@@ -8,8 +8,8 @@ export async function verifyConversationContexts(contexts:ConversationContext[],
  const results=await Promise.all(contexts.map(async context=>{
   try{
    const entity=entityKinds.has(context.kind);
-   const result=await read(entity?'objects.summary':'records.get',{id:context.id}) as {entity?:{kind?:unknown;status?:unknown};readable?:unknown;kind?:unknown}|null;
-   return entity?result?.entity?.kind===context.kind&&result.readable!==false&&result.entity.status!=='archived':result?.kind===context.kind;
+   const result=await read(entity?'objects.summary':context.kind==='post'?'social.post':'records.get',{id:context.id}) as {entity?:{kind?:unknown;status?:unknown};readable?:unknown;kind?:unknown}|null;
+   return entity?result?.entity?.kind===context.kind&&result.readable!==false&&result.entity.status!=='archived':context.kind==='post'?!!result&&typeof (result as {body?:unknown}).body==='string':result?.kind===context.kind;
   }catch{return false;}
  }));
  const unavailable=results.findIndex(valid=>!valid);

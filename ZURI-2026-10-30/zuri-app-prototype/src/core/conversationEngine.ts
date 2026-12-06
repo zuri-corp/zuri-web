@@ -1,10 +1,10 @@
 export type ZuriAssistant='viola'|'robert';
 export type ConversationTurn={role:'user'|'assistant';content:string};
-export type ConversationContext={kind:'space'|'society'|'channel'|'event'|'ping'|'chapter'|'moment'|'task';id:string;label?:string};
+export type ConversationContext={kind:'space'|'society'|'channel'|'event'|'ping'|'chapter'|'moment'|'task'|'post';id:string;label?:string};
 export type ConversationWorkspace={id:string;assistant:ZuriAssistant;title:string;createdAt:string;updatedAt:string;contexts:ConversationContext[];turns:ConversationTurn[]};
 
 const maxTurns=12;
-const contextKinds=new Set(['space','society','channel','event','ping','chapter','moment','task']);
+const contextKinds=new Set(['space','society','channel','event','ping','chapter','moment','task','post']);
 const contextId=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function validConversationContext(value:unknown):value is ConversationContext{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;

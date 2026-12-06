@@ -29,3 +29,9 @@ test('selected private and public context is checked before sending to the model
  await assert.rejects(verifyConversationContexts([space],async()=>({entity:{kind:'space'},readable:false})),/Could not verify/);
  await assert.rejects(verifyConversationContexts([space],async()=>({entity:{kind:'space',status:'archived'},readable:true})),/Could not verify/);
 });
+
+test('post context is read through the authorized post endpoint and rejects denied records',async()=>{
+ const post={kind:'post',id:'a16f5310-eaf4-40af-8d11-77e8bc18ed0b'};let action='';
+ await verifyConversationContexts([post],async name=>{action=name;return {body:'A post'};});assert.equal(action,'social.post');
+ await assert.rejects(verifyConversationContexts([post],async()=>{throw Error('not authorized');}),/Could not verify/);
+});
