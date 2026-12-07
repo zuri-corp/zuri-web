@@ -1,6 +1,6 @@
 # Social connector preparation
 
-Current app capability: ZURI Channel publication; text handoffs to WhatsApp and X; camera share flow can copy a caption before opening TikTok, Snapchat or YouTube. These do not connect an account, transfer attachments or confirm publication. No direct provider connector or account insights is active.
+Current app capability: ZURI Channel publication; text handoffs to WhatsApp and X; Studio can hand a selected photo or video to the device share sheet, or let the user download it and copy a caption for TikTok. Availability of TikTok and caption transfer depends on the device. Snapchat and YouTube remain caption handoffs. None of these connects an account or confirms publication. No direct provider connector or account insights is active.
 
 ## Provider setup
 - TikTok: register the app, add Content Posting API, verify applicable domains, request and obtain approval for video.publish for direct posting or video.upload for drafts, then request each user's authorization. Unaudited clients have visibility restrictions. https://developers.tiktok.com/docs/en/content-posting-api-get-started
