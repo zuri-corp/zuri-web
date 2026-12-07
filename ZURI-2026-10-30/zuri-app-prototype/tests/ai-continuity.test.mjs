@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const src=readFileSync(new URL('../supabase/deploy/zuri-ai.ts',import.meta.url),'utf8');
+const start=src.indexOf('function validTimeZone('),end=src.indexOf('function validateAIInput(',start);
+const api=runInNewContext(src.slice(start,end)+';({validTimeZone,localCalendarDate,wantsDailyContinuity,wantsProjectContinuity})');
+test('daily date follows the user timezone across midnight',()=>{const time=Date.parse('2026-12-06T22:30:00Z');assert.equal(api.localCalendarDate('Africa/Kampala',time),'2026-12-07');assert.equal(api.localCalendarDate('America/New_York',time),'2026-12-06');assert.equal(api.validTimeZone('invalid/timezone'),'Africa/Kampala');});
+test('personal context is requested intentionally',()=>{assert.equal(api.wantsDailyContinuity('what is on my agenda?'),true);assert.equal(api.wantsDailyContinuity('what events are today?'),false);assert.equal(api.wantsProjectContinuity('what have I been working on?'),true);assert.equal(api.wantsProjectContinuity('tell me about this church'),false);});
+test('institutional requests cannot retrieve private projects and planner',()=>{assert.match(src,/!institutional && input\.mode === "viola" && wantsProjectContinuity/);assert.match(src,/!institutional && input\.mode === "viola" && \(wantsDailyContinuity/);assert.match(src,/row\.owner_id===actor/);});
