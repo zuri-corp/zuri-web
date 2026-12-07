@@ -69,21 +69,21 @@ export default function CloudWorld(p:Props){
  const submit=(work:()=>Promise<void>)=>(e:FormEvent)=>{e.preventDefault();void run(work);};
  function idFor(key:string){const scoped=account?.user_id+':'+key;if(stableCreate.current.key!==scoped)stableCreate.current={key:scoped,id:crypto.randomUUID()};return stableCreate.current.id;}
  async function putRecord(){let attachment=mediaId;if(file&&!attachment){const uploaded=await uploadCloud(file);if(typeof uploaded.id!=='string')throw Error('Upload confirmation was incomplete.');attachment=uploaded.id;setMediaId(attachment);}const content={...(selected?.content||{}),...(recordKind==='task'?{text:text.trim(),done:selected?.content.done===true,date:selected?.content.date||new Date().toISOString().slice(0,10),...(date?{dueDate:date}:{})}:{title:title.trim(),text:text.trim(),...(attachment?{mediaId:attachment}:{})})};if(recordKind==='task'&&!text.trim()||recordKind!=='task'&&!title.trim())throw Error('Add a title or next step.');const id=selected?.id||idFor(JSON.stringify({kind:recordKind,content}));await cloudRequest('records.put',{id,kind:recordKind,revision:selected?.revision||0,content});stableCreate.current={key:'',id:''};setSelected(null);setText('');setTitle('');setDate('');setMediaId('');setNotice('Saved to your private ZURI workspace.');await refresh();}
- async function find(){setResults([]);setSearched(false);const rows=await discoverCloud(query);setResults(route.world==='lore'&&route.tab==='Discover'?rows.filter(r=>r.kind==='person'):rows);setSearched(true);}
+ async function find(){setResults([]);setSearched(false);const rows=await discoverCloud(query);setResults(rows);setSearched(true);}
  const signIn=<section className="cw-card"><AppGlyph name="Profile" size={32}/><h3>Join ZURI or sign in</h3><p>Find people and places, make plans together, and get a hand from Viola.</p>{backendEndpoint()?<a className="cw-primary" href={websiteLoginUrl('/app'+window.location.hash)} target="_top">Sign in or create an account <AppGlyph name="next" size={16}/></a>:cloudConfigured()?<CloudEmailLogin onRequest={requestSignIn} onVerify={verifySignIn}/>:<p>Account services are not configured for this build.</p>}</section>;
 
 const search = (
   <section className="cw-search">
     <form onSubmit={submit(find)}>
       <label>
-        {route.world==='lore'&&route.tab==='Discover'?'Find people by name or capability':'Find public people and communities'}
+        {route.world==='lore'&&route.tab==='Discover'?'Search people, places and communities':'Find public people and communities'}
         <input
           value={query}
           onChange={e => setQuery(e.target.value)}
           minLength={2}
           maxLength={100}
           required
-          placeholder={route.world==='lore'?'A name, skill or capability':'A name, place or interest…'}
+          placeholder={route.world==='lore'?'A name, skill, place or interest…':'A name, place or interest…'}
         />
       </label>
 
@@ -170,7 +170,7 @@ const search = (
 
   else if(route.world==='lore'&&['Moments','Chapters'].includes(route.tab))body=<CloudLore key={route.kind+':'+route.id} route={route} records={records} busy={busy} onOpen={open} onRun={run} onBack={()=>go({world:'lore',tab:route.tab})} onDelete={async record=>{const result=await cloudRequest<{deleted?:boolean}>('records.delete',{id:record.id,revision:record.revision});if(result?.deleted!==true)throw Error('Removal could not be confirmed. Refresh before trying again.');setRecords(previous=>previous.filter(item=>item.id!==record.id));if(route.kind==='moment'||route.kind==='chapter')go({world:'lore',tab:route.kind==='chapter'?'Chapters':'Moments'});}} onSave={async(record,content,attachment)=>{if(!String(content.title||'').trim())throw Error('Give your '+recordKind+' a title.');let attached=mediaId, mime=attachment?.type;if(attachment&&!attached){const uploaded=await uploadCloud(attachment);attached=uploaded.id;mime=uploaded.mime;setMediaId(attached);}const next={...content,...(attached?{mediaId:attached,...(mime?{mime}:{})}:{})};const saved=await cloudRequest<CloudRecord>('records.put',{id:record?.id||idFor(JSON.stringify({kind:recordKind,content:next})),kind:recordKind,revision:record?.revision||0,content:next});stableCreate.current={key:'',id:''};setMediaId('');if(!record)open(recordKind,saved.id);else{setNotice('Saved privately.');await refresh();}}}/>
  else if(route.kind==='people-find')body=<><p className="zs-lead">Find people by what they can do.</p>{search}</>;
- else if(route.world==='lore'&&route.tab==='Discover')body=<><header><p className="zs-lead">Find people by what they can do.</p></header>{search}</>;
+ else if(route.world==='lore'&&route.tab==='Discover')body=<><header><p className="zs-lead">Find people, communities and opportunities for what matters to you.</p></header>{search}<section className="cw-card"><h2>Explore more</h2><button className="cw-result" onClick={()=>open('opportunities','discover')}><AppGlyph name="work"/>Jobs, learning and opportunities<AppGlyph name="next"/></button><button className="cw-result" onClick={()=>go({world:'motion',tab:'Events'})}><AppGlyph name="Events"/>Events<AppGlyph name="next"/></button><button className="cw-result" onClick={()=>go({world:'aura',tab:'Societies'})}><AppGlyph name="Societies"/>Communities<AppGlyph name="next"/></button><button className="cw-result" onClick={()=>go({world:'aura',tab:'Spaces'})}><AppGlyph name="Spaces"/>Places and Spaces<AppGlyph name="next"/></button></section></>;
  else if(route.world==='motion'&&route.tab==='Planner')body=<CloudPlanner onOpen={open} key={route.kind+':'+route.id} id={route.kind==='edit-task'?route.id:undefined} creating={route.kind==='new-task'} records={records} busy={busy} onCancel={()=>go({world:'motion',tab:'Planner'})} onEdit={id=>open('edit-task',id)} onRun={run} onSave={async(record,content)=>{await cloudRequest('records.put',{id:record?.id||idFor(JSON.stringify(content)),kind:'task',revision:record?.revision||0,content});stableCreate.current={key:'',id:''};go({world:'motion',tab:'Planner'});}} onToggle={async record=>{await cloudRequest('records.put',{id:record.id,kind:'task',revision:record.revision,content:{...record.content,done:!record.content.done}});await refresh();}}/>;
  else if(route.world==='rizz'&&route.tab==='Studio')body=<CloudCreate userId={account!.user_id} drafts={records} onOpen={open}/>;
  else if(route.world==='aura'&&route.tab==='Map')body=<AuraMap entities={entities} onOpen={open} onFind={()=>go({world:'aura',tab:'Find'})} onLounge={()=>go({world:'lounge',tab:''})}/>;
