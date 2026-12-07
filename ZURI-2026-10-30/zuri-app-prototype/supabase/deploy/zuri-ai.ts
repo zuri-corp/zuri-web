@@ -2502,7 +2502,5 @@ async function handler(request) {
 		}, code === "auth" ? 401 : 403, headers);
 	}
 }
-Deno.serve(handler);
-
 //#endregion
-export { handler };
+export { aiRequest, aiStatus };
