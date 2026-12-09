@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {worlds,home,parseRoute,routeHash,readData,initialData,runFocus} from '../src/experience/model.ts';
 import {mergeBackup,migrateLegacy} from '../src/experience/backup.ts';
-import {resolveApiBase,websiteLoginUrl,getViolaStatus,askViola,readViolaEvents,readViolaPings,readViolaPingDraft} from '../src/experience/services.ts';
+import {resolveApiBase,getViolaStatus,askViola,readViolaEvents,readViolaPings,readViolaPingDraft} from '../src/experience/services.ts';
 import {content} from './fixtures/catalog.ts';
 
 test('the standalone app mounts V2 directly and has no website dependency',()=>{
@@ -62,8 +62,6 @@ test('daily focus remains idempotent and preserves completed work',()=>{
 test('API configuration accepts only deliberate public service addresses',async()=>{
  for(const value of [undefined,'','javascript:alert(1)','//evil.test','http://remote.test','https://user:secret@remote.test','https://example.test/api?token=secret'])assert.equal(resolveApiBase(value),null);
  assert.equal(resolveApiBase('/api/'),'/api');assert.equal(resolveApiBase('https://api.example.test/api/'),'https://api.example.test/api');assert.equal(resolveApiBase('http://127.0.0.1:3000/api'),'http://127.0.0.1:3000/api');
- assert.equal(websiteLoginUrl('/app#/lounge','http://127.0.0.1:3015'),'http://127.0.0.1:3015/pamoja/login?next=%2Fapp%23%2Flounge');
- assert.equal(websiteLoginUrl('/app','https://remote.example.test'),'/pamoja/login?next=%2Fapp');
  assert.deepEqual(await getViolaStatus(),{enabled:false});await assert.rejects(()=>askViola([{role:'user',content:'Hello'}]),/not connected/);
 });
 test('Viola validates canonical event and Ping references and safe links before rendering',()=>{

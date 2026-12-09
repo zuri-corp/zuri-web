@@ -12,3 +12,7 @@ verify_jwt = false
 # Public place discovery uses a server-held provider key.
 [functions.geoapify-places]
 verify_jwt = false
+
+# The handler validates the signed-in user and enforces account-level limits.
+[functions.zuri-research]
+verify_jwt = false

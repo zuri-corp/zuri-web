@@ -1,6 +1,5 @@
 import {boundary,identity,publicClient,reply} from '../_shared/auth.ts';
 import {edgeJson,databaseStatus} from '../../../src/lib/backend/edge.ts';
-import {publicIntake} from '../_shared/intake.ts';
 export async function handler(request:Request){
  let headers:Record<string,string>={};
  try{
@@ -9,9 +8,7 @@ export async function handler(request:Request){
    const {data,error}=await publicClient().rpc('zuri_backend_health');return reply(error?{error:'Database unavailable.'}:data,error?503:200,headers);
   }
   if(request.method!=='POST')return reply({error:'Use POST.'},405,headers);
-  if(request.headers.get('content-type')?.startsWith('multipart/form-data;'))return await publicIntake(request,headers);
   const body=await edgeJson(request);
-  if(body.action==='enquiry.submit')return await publicIntake(request,headers,body.payload);
   const {userClient}=await identity(request);
   if(typeof body.action!=='string'||body.action.length>60)return reply({error:'Choose an operation.'},400,headers);
   const {data,error}=body.action==='profile.save'
