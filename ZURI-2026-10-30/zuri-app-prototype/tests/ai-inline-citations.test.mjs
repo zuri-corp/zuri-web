@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const source=readFileSync(new URL('../supabase/deploy/zuri-ai.ts',import.meta.url),'utf8');
+const start=source.indexOf('function filterCitationMarkers('),end=source.indexOf('function citedReply(',start);
+assert.ok(start>=0&&end>start);const filter=runInNewContext('('+source.slice(start,end).trim()+')');
+test('server removes inline citations absent from the validated source IDs',()=>{assert.equal(filter('A [[source:known]] B [[source:invented]]',['known']),'A [[source:known]] B ');assert.equal(filter('[[source:known]]',[]),'');});
+test('server leaves plain prose and valid repeated references alone',()=>{assert.equal(filter('Plain answer',[]),'Plain answer');assert.equal(filter('[[source:a]] [[source:a]]',['a']),'[[source:a]] [[source:a]]');});
+const contextEnd=source.indexOf('//#endregion',end);const cited=runInNewContext('('+source.slice(end,contextEnd).trim()+')',{filterCitationMarkers:filter});
+test('server refuses a citation ID outside retrieved documents',()=>{assert.throws(()=>cited({reply:'claim [[source:fake]]',intent:null,sourceIds:['fake']},{documents:[{id:'real'}]}),/outside selected knowledge/);});
+test('server returns only the matching retrieved source and removes other markers',()=>{const result=cited({reply:'claim [[source:real]] [[source:fake]]',intent:null,sourceIds:['real']},{documents:[{id:'real',title:'Real',href:'/guide',revision:'0123456789abcdef',availability:'current'}]});assert.equal(result.answer.reply,'claim [[source:real]] ');assert.equal(result.sources[0].id,'real');});
