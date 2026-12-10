@@ -1,7 +1,7 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.117.3';
 function corsHeaders(request:Request,readEnv:(name:string)=>string|undefined):Record<string,string>{
  const origin=request.headers.get('origin');
- const allowed=(readEnv('ZURI_ALLOWED_ORIGINS')??'http://localhost:3015,http://127.0.0.1:3015,http://localhost:8443,http://127.0.0.1:8443').split(',').map(value=>value.trim()).filter(Boolean);
+ const allowed=(readEnv('ZURI_ALLOWED_ORIGINS')??'http://localhost:3015,http://127.0.0.1:3015,http://localhost:8443,http://127.0.0.1:8443,http://localhost:8555,http://127.0.0.1:8555,http://localhost:8556,http://127.0.0.1:8556').split(',').map(value=>value.trim()).filter(Boolean);
  if(origin&&!allowed.includes(origin))throw Error('origin');
  return {'Access-Control-Allow-Origin':origin??allowed[0]??'null','Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Max-Age':'600','Vary':'Origin','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
 }

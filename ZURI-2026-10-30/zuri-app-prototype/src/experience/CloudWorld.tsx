@@ -25,7 +25,7 @@ import {activeMembership} from './cloudModel';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {AppGlyph} from './AppGlyph';
 import type {LocalData,Route} from './model';
-import {backendEndpoint,opportunityEndpoint,websiteLoginUrl} from './services';
+import {backendEndpoint,opportunityEndpoint} from './services';
 import OpportunityDiscovery from './OpportunityDiscovery';
 import ExternalMotionEvents from './ExternalMotionEvents';
 import GeoapifyBusinesses from './GeoapifyBusinesses'
@@ -70,7 +70,7 @@ export default function CloudWorld(p:Props){
  function idFor(key:string){const scoped=account?.user_id+':'+key;if(stableCreate.current.key!==scoped)stableCreate.current={key:scoped,id:crypto.randomUUID()};return stableCreate.current.id;}
  async function putRecord(){let attachment=mediaId;if(file&&!attachment){const uploaded=await uploadCloud(file);if(typeof uploaded.id!=='string')throw Error('Upload confirmation was incomplete.');attachment=uploaded.id;setMediaId(attachment);}const content={...(selected?.content||{}),...(recordKind==='task'?{text:text.trim(),done:selected?.content.done===true,date:selected?.content.date||new Date().toISOString().slice(0,10),...(date?{dueDate:date}:{})}:{title:title.trim(),text:text.trim(),...(attachment?{mediaId:attachment}:{})})};if(recordKind==='task'&&!text.trim()||recordKind!=='task'&&!title.trim())throw Error('Add a title or next step.');const id=selected?.id||idFor(JSON.stringify({kind:recordKind,content}));await cloudRequest('records.put',{id,kind:recordKind,revision:selected?.revision||0,content});stableCreate.current={key:'',id:''};setSelected(null);setText('');setTitle('');setDate('');setMediaId('');setNotice('Saved to your private ZURI workspace.');await refresh();}
  async function find(){setResults([]);setSearched(false);const rows=await discoverCloud(query);setResults(rows);setSearched(true);}
- const signIn=<section className="cw-card"><AppGlyph name="Profile" size={32}/><h3>Join ZURI or sign in</h3><p>Find people and places, make plans together, and get a hand from Viola.</p>{backendEndpoint()?<a className="cw-primary" href={websiteLoginUrl('/app'+window.location.hash)} target="_top">Sign in or create an account <AppGlyph name="next" size={16}/></a>:cloudConfigured()?<CloudEmailLogin onRequest={requestSignIn} onVerify={verifySignIn}/>:<p>Account services are not configured for this build.</p>}</section>;
+ const signIn=<section className="cw-card"><AppGlyph name="Profile" size={32}/><h3>Join ZURI or sign in</h3><p>Find people and places, make plans together, and get a hand from Viola.</p>{cloudConfigured()?<CloudEmailLogin onRequest={requestSignIn} onVerify={verifySignIn}/>:<p>Account services are not configured for this build.</p>}</section>;
 
 const search = (
   <section className="cw-search">

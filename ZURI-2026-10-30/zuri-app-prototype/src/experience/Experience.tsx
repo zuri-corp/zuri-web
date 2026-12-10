@@ -14,8 +14,7 @@ import {PrivacyCore} from './PrivacyCore';
 import IntentWorkspace from './IntentWorkspace';
 import {reviewedAIMessages} from '../core/privacy';
 import {ToolsHub} from './ToolsHub';
-import DesktopWorkspace,{DesktopLaunchpad} from './DesktopWorkspace';
-import AppIntroduction from './AppIntroduction';
+import WebWorkspace from './WebWorkspace';
 import {replacesCreation} from './navigation';
 import {MomentsLibrary} from './MomentsLibrary';
 import {IdentityEditor,IdentityAvatar} from './IdentityEditor';
@@ -65,7 +64,6 @@ export default function Experience() {
   useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: light)');const changed=()=>setSystemDay(media.matches);media.addEventListener('change',changed);return()=>media.removeEventListener('change',changed);},[]);
   const [deviceMode,setDeviceMode]=useState(false);
   const [route, setRoute] = useState<Route>(home);
-  const [introductionOpen,setIntroductionOpen]=useState(()=>import.meta.env.MODE==='website'&&new URLSearchParams(window.location.search).get('tour')==='welcome');
   const [data, setData] = useState<LocalData>(initialData);
   const [,refreshNotificationClock]=useState(0);
   useEffect(()=>{const timer=setInterval(()=>refreshNotificationClock(n=>n+1),60000);return()=>clearInterval(timer);},[]);
@@ -161,14 +159,6 @@ export default function Experience() {
     if (saved) { setQuery(saved.query || ''); setFilter(saved.filter || 'All'); restore.current = saved; }
     setRoute(initial); setReady(true);
   }, []);
-  useEffect(()=>{
-    if(!ready||!introductionOpen)return;
-    const url=new URL(window.location.href);
-    if(url.searchParams.has('tour')){
-      url.searchParams.delete('tour');
-      window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
-    }
-  },[ready,introductionOpen]);
   useEffect(() => {
     if (!ready || !storageSafe.current) return;
     try { localStorage.setItem(STORAGE, JSON.stringify(data)); setStorageError(''); }
@@ -339,15 +329,11 @@ export default function Experience() {
     if (route.tab === 'Discover') return <>{search()}<div className="zx-grid">{users.filter(u => u.id !== 'me' && matching(u.name + u.bio)).map(u => <button className="zx-panel zx-discover-person" key={u.id} onClick={() => open('person',u.id)}><Picture src={u.avatar}/><small>@{u.handle}</small><h3>{u.name}</h3><p>{u.bio}</p><span>See their world <AppGlyph name="next" size={16}/></span></button>)}</div></>;
     return <><form className="zx-inline" onSubmit={e => {e.preventDefault();if(!draft.trim())return;const id=crypto.randomUUID();update(d=>({...d,chapters:[...d.chapters,{id,title:draft.trim(),momentIds:[]}]}));setDraft('');open('chapter',id);}}><input aria-label="Chapter title" placeholder="A chapter worth keeping…" required maxLength={80} value={draft} onChange={e=>setDraft(e.target.value)}/><button className="zx-primary">Create chapter</button></form>{data.chapters.length ? grid(data.chapters.map(p => ({id:p.id,kind:'chapter',title:p.title,sub:`${p.momentIds.filter(id => data.posts.some(post => post.id === id)).length} moments`,image:data.posts.find(post=>p.momentIds.includes(post.id))?.image || ''}))) : <Empty title="A home for your memories">Create a chapter, then choose the photographs that belong together.</Empty>}</>;
   }
-  useEffect(()=>{
-    if(ready&&import.meta.env.MODE==='website'&&window.parent!==window)
-      window.parent.postMessage({type:'zuri-app-route',hash:routeHash(route)},window.location.origin);
-  },[route,ready]);
   if (!ready) return <div className="zuri-exp zx-opening" role="status">✦ Opening your world…</div>;
   return <div className="zuri-exp" data-offline={online?'false':'true'} data-nav-hidden={navHidden} onWheelCapture={()=>{userScroll.current=Date.now()+1200;}} onTouchMoveCapture={()=>{userScroll.current=Date.now()+1200;}} onScrollCapture={e=>{const el=e.target;if(route.kind||!(el instanceof HTMLElement)||el!==main.current||Date.now()<dockInteraction.current||Date.now()>userScroll.current)return;navMotion.current=nextScrollNav(navMotion.current,el.scrollTop);setNavHidden(navMotion.current.hidden);}} data-mode={isDayMode?'day':'night'} data-palette={prefs.palette} data-font={prefs.font} data-density={prefs.density} data-world={route.world} data-tab={route.tab} data-detail={route.kind||''} data-chat-theme={route.kind==='chat'?(data.chatWallpapers?.[route.id||'']||'default'):undefined} data-wallpaper={prefs.customWallpaper?'custom':prefs.wallpaper} style={{'--zx-accent':theme.color,'--zuri-text-scale':textScale[prefs.size],'--zs-wallpaper-image':prefs.customWallpaper?`url("${prefs.customWallpaper}")`:undefined} as CSSProperties}>
     <WorldEntrance world={route.world}/>
     <a href="#zx-main" className="zx-skip" onClick={e=>{e.preventDefault();main.current?.focus({preventScroll:true});}}>Skip to workspace</a>
-    {import.meta.env.MODE==='website'&&<DesktopWorkspace local={deviceMode} route={route} data={deviceMode?data:initialData} launch={launch} go={go} open={open} onViola={()=>startViola()} onIntroduction={()=>setIntroductionOpen(true)}/>}
+    <WebWorkspace route={route} launch={launch} go={go} onViola={()=>startViola()}/>
     <div className={'zx-body'+(route.world==='aura'&&route.tab==='Map'&&!route.kind?' aura-map-fullscreen':'')}>
       <header className="zx-topbar zs-topbar">
         <div className="zs-header-context">
@@ -363,10 +349,9 @@ export default function Experience() {
         </div>
       </header>
 
-      <main id="zx-main" ref={main} tabIndex={-1} className="zx-main"><div className="zx-content">{!online && <div className="zx-offline" role="status"><span aria-hidden="true">•</span> Reconnecting</div>}{storageError && <div className="zx-alert" role="alert"><p>{storageError}</p><button onClick={exportData}>Export current data</button><button onClick={() => {localStorage.removeItem(STORAGE);storageSafe.current=true;setStorageError('');setData(structuredClone(initialData));}}>Reset local workspace</button></div>}<h1 className="zs-sr-only" ref={heading} tabIndex={-1}>{screenTitle(route)}</h1>{import.meta.env.MODE==='website'&&route.world==='lounge'&&!route.kind&&<DesktopLaunchpad launch={launch}/>}{deviceMode&&<div className="cw-device-banner"><strong>On this device · not your live account</strong><p>Existing drafts are preserved. Old examples may need review. Nothing here is automatically uploaded or delivered.</p><button onClick={()=>setDeviceMode(false)}>Return to your ZURI account</button></div>}{renderPage()}{deviceMode&&route.kind&&['space','society','event','ping','offer','chapter','person','order','enquiry-draft'].includes(route.kind)&&route.id&&<ConnectedActions key={'connections-'+routeHash(route)} source={{kind:route.kind as ObjectRef['kind'],id:route.id}} data={data} update={update} open={open} go={go} notify={notify}/>}</div></main>
+      <main id="zx-main" ref={main} tabIndex={-1} className="zx-main"><div className="zx-content">{!online && <div className="zx-offline" role="status"><span aria-hidden="true">•</span> Reconnecting</div>}{storageError && <div className="zx-alert" role="alert"><p>{storageError}</p><button onClick={exportData}>Export current data</button><button onClick={() => {localStorage.removeItem(STORAGE);storageSafe.current=true;setStorageError('');setData(structuredClone(initialData));}}>Reset local workspace</button></div>}<h1 className="zs-sr-only" ref={heading} tabIndex={-1}>{screenTitle(route)}</h1>{deviceMode&&<div className="cw-device-banner"><strong>On this device · not your live account</strong><p>Existing drafts are preserved. Old examples may need review. Nothing here is automatically uploaded or delivered.</p><button onClick={()=>setDeviceMode(false)}>Return to your ZURI account</button></div>}{renderPage()}{deviceMode&&route.kind&&['space','society','event','ping','offer','chapter','person','order','enquiry-draft'].includes(route.kind)&&route.id&&<ConnectedActions key={'connections-'+routeHash(route)} source={{kind:route.kind as ObjectRef['kind'],id:route.id}} data={data} update={update} open={open} go={go} notify={notify}/>}</div></main>
     </div>{!route.kind&&theme.tabs.length>0&&<nav className="zx-tabs zn-app-dock" onPointerDownCapture={holdDock} onFocusCapture={holdDock} aria-label={`${theme.name} sections`}>{theme.tabs.map(t=><button key={t} aria-current={route.tab===t?'page':undefined} onClick={()=>go({world:route.world,tab:t})}><SectionGlyph name={t} active={route.tab===t}/><span>{t}</span></button>)}</nav>}{route.world==='lounge'&&!route.kind&&<nav className="zx-mobile-nav" onPointerDownCapture={holdDock} onFocusCapture={holdDock} aria-label="ZURI mobile destinations">{(Object.keys(worlds) as World[]).filter(w=>w!=='lounge').map(w => <button key={w} aria-current={route.world === w ? 'page' : undefined} onClick={() => launch(w)}><span style={{color:worlds[w].color}}><AppGlyph name={w}/><span className="zp-sr">{worlds[w].mark}</span></span>{worlds[w].name}</button>)}</nav>}<button className="zm-viola-orb" hidden={route.world==='lounge'||!!route.kind} onClick={()=>startViola()} aria-label="Open Viola" aria-haspopup="dialog"><AppGlyph name="viola" size={25}/></button>
     <div className="zx-toast" role="status">{notice}</div>
     <ViolaWorkbox onRestore={restoreConversation} compact={compactAssistant} themeKey={prefs.palette+String(isDayMode)} assistant={assistant} workspace={aiWorkspace} onAssistant={switchAssistant} onContextSelect={addAIContext} onContextRemove={context=>setAIWorkspace(workspace=>replaceConversationContext(workspace,workspace.contexts.filter(item=>item.kind!==context.kind||item.id!==context.id)))} key={violaSession} notify={notify} visible={viola} canPublish={!deviceMode} onClose={closeViola} data={{...data,name:data.name==='Alex Kato'?'there':data.name}} update={update} open={open} go={go} input={aiInput} setInput={setAiInput} messages={aiMessages} intent={aiIntent} currentSpace={route.kind==='space'?route.id:undefined} onReset={resetViola} enabled={aiEnabled} busy={aiBusy} error={aiError} onAsk={()=>void submitAI()}/>
-    {import.meta.env.MODE==='website'&&introductionOpen&&<AppIntroduction onClose={()=>setIntroductionOpen(false)} launch={launch}/>}
   </div>;
 }

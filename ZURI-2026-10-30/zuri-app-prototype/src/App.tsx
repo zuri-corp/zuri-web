@@ -1,4 +1,4 @@
 import Experience from './experience/Experience'
 
-/** The standalone ZURI application; corporate website code stays in zuri-web. */
+/** ZURI app entry point. */
 export default function App() { return <Experience /> }

@@ -17,6 +17,12 @@ export function safeLink(value:unknown):string|null {
   if(typeof value!=='string'||value.length>2048)return null;
   try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}
 }
+/** Shared discovery cannot use X content without a connected, authorized account. */
+export function isSharedDiscoverySource(value:unknown):boolean {
+ const source=safeLink(value);if(!source)return false;
+ const host=new URL(source).hostname.toLowerCase().replace(/\.$/,'');
+ return !['x.com','twitter.com','t.co'].some(domain=>host===domain||host.endsWith('.'+domain));
+}
 export function currentOpportunity(o:Opportunity,now=Date.now()) {
   return o.status==='published'&&Date.parse(o.fresh_until)>now&&(!o.expires_at||Date.parse(o.expires_at)>now);
 }

@@ -116,18 +116,10 @@ export function resolveApiBase(value: string | undefined): string | null {
   } catch { /* A missing or invalid service does not disable the local workspace. */ }
   return null;
 }
-export function websiteLoginUrl(next:string,origin=import.meta.env?.VITE_ZURI_WEBSITE_ORIGIN):string {
-  const destination='/pamoja/login?next='+encodeURIComponent(next);
-  if(typeof origin!=='string'||!origin)return destination;
-  try{
-    const url=new URL(origin);
-    if(url.protocol!=='http:'||!['localhost','127.0.0.1','[::1]'].includes(url.hostname)||url.username||url.password||url.pathname!=='/'||url.search||url.hash)return destination;
-    return url.origin+destination;
-  }catch{return destination;}
-}
-const apiBase = resolveApiBase(import.meta.env?.VITE_ZURI_API_BASE);
-export function backendEndpoint(){return apiBase?`${apiBase}/backend`:null;}
-export function opportunityEndpoint(){return apiBase?`${apiBase}/opportunities`:null;}
+// App services use Supabase directly; no corporate website proxy is required.
+const apiBase: string | null = null;
+export function backendEndpoint(){return apiBase;}
+export function opportunityEndpoint(){return null;}
 let lastReviewedAI={json:"",id:""};
 export function intentGatewayUrl(){return apiBase?`${apiBase}/ai`:null;}
 export function violaDestination(){return apiBase?apiBase+'/viola':'No AI service configured';}
