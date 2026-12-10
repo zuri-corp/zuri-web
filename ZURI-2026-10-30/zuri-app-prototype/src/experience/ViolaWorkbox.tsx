@@ -1,3 +1,5 @@
+import PamojaSourceCards from './PamojaSourceCards';
+import {SourceDisplay} from './SourceDisplay';
 import ResearchPanel from './ResearchPanel';
 import ConversationLore from './ConversationLore';
 import PamojaMentions from './PamojaMentions';
@@ -22,7 +24,7 @@ import {cloudRequest,type CloudEntity} from './cloudClient';
 import {validConversationContext,type ConversationContext,type ConversationWorkspace} from '../core/conversationEngine';
 
 type Message={role:'user'|'assistant';content:string;sources?:KnowledgeSource[];events?:ViolaEventResult[];pings?:ViolaPingResult[];pingDraft?:ViolaPingDraft|null};
-type Props=Pick<MobileProps,'data'|'update'|'go'|'open'|'notify'> & {assistant:'viola'|'robert';workspace:ConversationWorkspace;onAssistant:(value:'viola'|'robert')=>void;onContextSelect:(context:ConversationContext)=>boolean;onContextRemove:(context:ConversationContext)=>void;visible:boolean;onRestore:(id:string)=>Promise<void>;compact:boolean;themeKey:string;canPublish:boolean;onClose:()=>void;input:string;setInput:(s:string)=>void;messages:Message[];intent:ConversationIntent|null;currentSpace?:string;onReset:()=>void;enabled:boolean|null;busy:boolean;error:string;onAsk:()=>void;};
+type Props=Pick<MobileProps,'data'|'update'|'go'|'open'|'notify'> & {assistant:'viola'|'robert';workspace:ConversationWorkspace;onAssistant:(value:'viola'|'robert')=>void;onContextSelect:(context:ConversationContext)=>boolean;onContextRemove:(context:ConversationContext)=>void;visible:boolean;onRestore:(id:string)=>Promise<void>;compact:boolean;themeKey:string;canPublish:boolean;onClose:()=>void;input:string;setInput:(s:string)=>void;messages:Message[];intent:ConversationIntent|null;currentSpace?:string;onReset:()=>void;enabled:boolean|null;busy:boolean;error:string;onAsk:()=>void;onAskWeb:()=>void;};
 
 export default function ViolaWorkbox(p:Props){
  const [research,setResearch]=useState(false);
@@ -197,7 +199,7 @@ export default function ViolaWorkbox(p:Props){
  const recentPingResults=[...p.messages].reverse().find(message=>message.role==='assistant'&&message.pings?.length)?.pings??[];
  function eventCard(event:ViolaEventResult){
   return <article className="vw-event-card" key={`${event.reference.source}:${event.reference.id}`}>
-   <header><span><button className="vw-event-title" type="button" onClick={()=>{p.onClose();p.open(event.reference.source==='zuri_entities'?'event':'external-event',event.reference.id);}}>{event.title}</button><small>{event.source} · {event.status==='ongoing'?'Happening now':'Upcoming'}</small></span>{event.visibility==='private'&&<small>Private</small>}</header>
+   <header><AppGlyph name="motion" size={23}/><span><button className="vw-event-title" type="button" onClick={()=>{p.onClose();p.open(event.reference.source==='zuri_entities'?'event':'external-event',event.reference.id);}}>{event.title}</button><small>{event.source} · {event.status==='ongoing'?'Happening now':'Upcoming'}</small></span>{event.visibility==='private'&&<small>Private</small>}</header>
    <p>{new Date(event.startsAt).toLocaleString('en-GB',{timeZone:'Africa/Kampala',dateStyle:'medium',timeStyle:'short'})} EAT{event.location.venue||event.location.city||event.location.country?` · ${[event.location.venue,event.location.city,event.location.country].filter(Boolean).join(', ')}`:''}</p>
    {event.description&&<p>{event.description}</p>}
    <div className="vw-card-actions"><button className="vw-text" onClick={()=>{p.onClose();p.open(event.reference.source==='zuri_entities'?'event':'external-event',event.reference.id);}}>View event <AppGlyph name="next" size={16}/></button></div>
@@ -205,7 +207,7 @@ export default function ViolaWorkbox(p:Props){
  }
  function pingCard(ping:ViolaPingResult){
   return <article className="vw-ping-card" key={ping.reference.id}>
-   <header><strong>{ping.title}</strong><small>{ping.status==='ongoing'?'Happening now':'Upcoming'} · {ping.visibility}</small></header>
+   <header><AppGlyph name="motion" size={23}/><strong>{ping.title}</strong><small>{ping.status==='ongoing'?'Happening now':'Upcoming'} · {ping.visibility}</small></header>
    <p>{new Date(ping.startsAt).toLocaleString('en-GB',{timeZone:'Africa/Kampala',dateStyle:'medium',timeStyle:'short'})} EAT{ping.location.venue||ping.location.city?` · ${[ping.location.venue,ping.location.city].filter(Boolean).join(', ')}`:''}</p>
    {ping.category&&<small>{ping.category}</small>}{ping.description&&<p>{ping.description}</p>}
    {ping.capacity&&<small>Capacity including host: {ping.capacity}</small>}
@@ -237,9 +239,10 @@ export default function ViolaWorkbox(p:Props){
   </section>;
  }
  if(!p.visible)return null;
- return createPortal(<div className="vw-host" style={theme}><div className={'viola-edgeglow'+(p.busy?' viola-edgeglow-active':'')} aria-hidden="true"/><section ref={dialog} role="dialog" tabIndex={-1} className={'vw-box vw-glass vw-simple'+(fullMode?' vw-full-mode':'')} aria-labelledby="vw-title" aria-modal="true" onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();p.onClose();}}}>
+ return createPortal(<div className="vw-host" style={theme}><div className={'viola-edgeglow'+(p.busy?' viola-edgeglow-active':'')} aria-hidden="true"/><section ref={dialog} role="dialog" tabIndex={-1} className={'vw-box vw-glass vw-simple'+(fullMode?' vw-full-mode':'')} aria-labelledby="vw-title" aria-modal="false" onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();p.onClose();}}}>
  <header className="vw-header"><div><h2 id="vw-title"><AppGlyph name={p.assistant==='robert'?'sanyu':'viola'} size={22}/><button type="button" className="vw-assistant-switch" disabled={p.busy} aria-label={'Switch assistant. Current: '+(p.assistant==='robert'?'Sanyu':'Viola')} onClick={()=>p.onAssistant(p.assistant==='robert'?'viola':'robert')}>{p.assistant==='robert'?'Sanyu':'Viola'}<AppGlyph name="chevron" size={14}/></button></h2><small className="vw-workspace-name">{p.workspace.title}</small></div><button type="button" aria-label={fullMode?'Return to compact chat':'Open Full AI Mode'} aria-pressed={fullMode} onClick={()=>setFullMode(value=>!value)}><AppGlyph name={fullMode?'back':'work'} size={18}/></button>{!(p.assistant==='robert'&&p.workspace.contexts.some(context=>context.kind==='space'))&&<button type="button" aria-label="Conversation history" disabled={p.busy} onClick={()=>{if(history){setHistory(null);return;}setHistoryError('');cloudRequest<{id:string;assistant:string;title:string}[]>('ai.threads.list').then(rows=>setHistory(rows.filter(row=>row.assistant===p.assistant))).catch(()=>setHistoryError('Conversation history could not load.'));}}>◷</button>}<button type="button" onClick={newTopic} aria-label="New topic" title="New topic">↺</button><button type="button" aria-label="Close Viola" onClick={p.onClose}>×</button></header>
  {history&&<div className="vw-history" aria-label="Conversation history"><strong>Recent conversations</strong>{history.map(row=><button key={row.id} type="button" onClick={()=>void p.onRestore(row.id).catch(()=>setHistoryError('Could not open this conversation.'))}>{row.title}</button>)}{!history.length&&<small>No saved conversations yet.</small>}</div>}{historyError&&<p role="alert">{historyError}</p>}
+ {p.canPublish&&p.workspace.contexts.length>0&&<PamojaSourceCards contexts={p.workspace.contexts} onOpen={(kind,id)=>{p.onClose();p.open(kind==='task'?'edit-task':kind,id);}}/>}
  {p.canPublish&&p.assistant==='viola'&&<ConversationLore workspace={p.workspace} busy={p.busy} onSelect={p.onContextSelect} onRemove={p.onContextRemove}/>}
  {p.canPublish&&<button type="button" className="vw-suggestion-link" aria-expanded={research} onClick={()=>setResearch(value=>!value)}><AppGlyph name="Find" size={18}/> Research the web</button>}
  <div ref={body} className="vw-body" aria-busy={p.busy}>
@@ -248,23 +251,22 @@ export default function ViolaWorkbox(p:Props){
  <div className="vw-conversation" role="log"  aria-label={p.assistant==='robert'?'Conversation with Sanyu':'Conversation with Viola'} aria-live="polite">
   {turns.map((m,i)=><div key={'local'+i} className={m.role==='user'?'vw-user':'vw-ai-message'}><p>{m.content}</p></div>)}
   {p.messages.map((m,i)=><div key={'ai'+i} className={m.role==='user'?'vw-user':'vw-ai-message'}>
-   <p>{m.content}</p>
+   {!!m.sources?.length?<SourceDisplay content={m.content} sources={m.sources.map(s=>({...s,kind:s.kind||'knowledge' as const}))}/>:<p>{m.content}</p>}
    {i===p.messages.length-1&&!!m.events?.length&&<section className="vw-events" aria-label="Verified event matches">{m.events.map(eventCard)}</section>}
    {i===p.messages.length-1&&!!m.pings?.length&&<section className="vw-pings" aria-label="Visible Motion Ping matches">{m.pings.map(pingCard)}</section>}
-   {i===p.messages.length-1&&!!m.sources?.length&&<details className="vw-sources"><summary>Sources from ZURI</summary>{m.sources.map(s=><a key={s.id} href={s.href} target="_blank" rel="noopener noreferrer">{s.title}{s.availability==='proposed'?' · Proposed':''} <AppGlyph name="next" size={16}/></a>)}</details>}
   </div>)}
   {p.busy&&<div className="vw-working" role="status"><span/><span/><span/><span className="zs-sr-only">Thinking</span></div>}
  </div>
  {research&&<ResearchPanel onClose={()=>setResearch(false)}/>}
  {distribution!==null&&<DistributeConversation text={distribution} onClose={()=>setDistribution(null)} onStudio={async text=>{try{const account=await cloudRequest<{user_id:string}>('account.get');sessionStorage.setItem('zuri-studio-handoff',JSON.stringify({userId:account.user_id,text}));setDistribution(null);p.onClose();p.go({world:'rizz',tab:'Studio'});}catch{setError('Could not open this draft in Studio. Please try again.');}}}/>}
- {brief&&<AuraBrief format={brief} onOpen={(kind,id)=>{p.onClose();p.open(kind,id);}}/>}
+ {brief&&<AuraBrief format={brief} onOpen={(kind,id)=>{p.onClose();p.open(kind==='task'?'edit-task':kind,id);}}/>}
  {rizzDraft!==null&&<RizzDraft initial={rizzDraft} onSaved={()=>{setRizzDraft(null);p.onClose();p.go({world:'rizz',tab:'Studio'});}}/>}
- {reference&&<MotionReference key={JSON.stringify(reference)} request={reference} onOpen={(kind,id)=>{p.onClose();p.open(kind,id);}}/>}
- {lore&&<LoreViola key={JSON.stringify(lore)} request={lore} onOpen={(kind,id)=>{p.onClose();p.open(kind,id);}}/>}
+ {reference&&<MotionReference key={JSON.stringify(reference)} request={reference} onOpen={(kind,id)=>{p.onClose();p.open(kind==='task'?'edit-task':kind,id);}}/>}
+ {lore&&<LoreViola key={JSON.stringify(lore)} request={lore} onOpen={(kind,id)=>{p.onClose();p.open(kind==='task'?'edit-task':kind,id);}}/>}
  {creation?.kind==='offering'&&<AuraOfferingCard key={JSON.stringify(creation)} initial={creation.fields} currentSpace={p.currentSpace}/>}
  {creation&&creation.kind!=='offering'&&<section className="vw-compact" aria-label={entityNames[creation.kind]+' draft'}><strong>{entityNames[creation.kind]+(savedEntity?' created':' draft')}</strong>{savedEntity?<button className="vw-primary" onClick={()=>{p.onClose();p.open(creation.kind,savedEntity.id);}}>Open {savedEntity.title} <AppGlyph name="next" size={16}/></button>:<>{!draftVisibility&&<small>{[creation.fields.title,creation.fields.location,creation.fields.starts?.replace("T"," ")].filter(Boolean).join(" · ")}</small>}<label>Who can see it?<select value={draftVisibility||''} onChange={e=>setDraftVisibility(e.target.value==='public'?'public':e.target.value==='private'?'private':null)}><option value="">Choose visibility</option><option value="public">Public</option><option value="private">Private</option></select></label>{draftVisibility&&<EntityEditor key={creationSession} kind={creation.kind} inline initialFields={{...creation.fields,visibility:draftVisibility}} onCreated={row=>setSavedEntity(row)} onCancel={()=>setCreation(null)}/>}</>}</section>}
  {aura==='offering'&&<AuraOfferingCard currentSpace={p.currentSpace}/>}
- {aura&&aura!=='offering'&&<AuraSearchCard search={aura} onOpen={(kind,id)=>{p.onClose();p.open(kind,id);}} go={route=>{p.onClose();p.go(route);}}/>}
+ {aura&&aura!=='offering'&&<AuraSearchCard search={aura} onOpen={(kind,id)=>{p.onClose();p.open(kind==='task'?'edit-task':kind,id);}} go={route=>{p.onClose();p.go(route);}}/>}
  {pingDraftCard()}
  {p.intent&&!plan&&!p.busy&&<ConversationNextStep key={JSON.stringify(p.intent)} draft={p.intent} onContinue={useConversation}/>}
  {plan&&<section className="vw-artifact vw-next" aria-label="Suggested next step"><strong>{plan.title}</strong>{plan.status!=='ready'&&<p>{plan.question||plan.interpretation}</p>}
@@ -298,6 +300,6 @@ export default function ViolaWorkbox(p:Props){
   p.setInput(p.input.replace(/(?:^|\s)@[a-z]*$/i,'').trim());setError('');setCapabilities(false);input.current?.focus();
  }}/>}
  {motionMenu&&<div className="vw-motion-choices" aria-label="Create in Motion"><button type="button" onClick={()=>createMotion('ping')}>Create Ping</button><button type="button" onClick={()=>createMotion('event')}>Create Event</button><button type="button" onClick={()=>{p.onClose();p.open('new-task','new');}}>Add Planner task</button></div>}
- <form onSubmit={e=>{e.preventDefault();submit();}}><textarea ref={input} aria-label={p.assistant==='robert'?'Message Sanyu':'Message Viola'} placeholder="What do you wanna get done?" value={p.input} onChange={e=>{p.setInput(e.target.value);setApproval('');if(/(?:^|\s)@[a-z]{1,}$/i.test(e.target.value)){setCapabilities(true);setMotionMenu(false);}else setCapabilities(false);}} rows={2} maxLength={1500} required disabled={p.busy}/><button aria-label={p.assistant==='robert'?'Send to Sanyu':'Send to Viola'} disabled={p.busy||!p.input.trim()}><AppGlyph name="send" size={20}/></button></form></footer>
+ {p.canPublish&&<div className="vw-web-answer"><button type="button" disabled={p.busy||!p.input.trim()||p.input.trim().length>500} onClick={()=>p.onAskWeb()}><AppGlyph name="Find" size={16}/> Search web and answer</button><small> Sends your message as a web search and uses research credits.</small></div>}<form onSubmit={e=>{e.preventDefault();submit();}}><textarea ref={input} aria-label={p.assistant==='robert'?'Message Sanyu':'Message Viola'} placeholder="What do you wanna get done?" value={p.input} onChange={e=>{p.setInput(e.target.value);setApproval('');if(/(?:^|\s)@[a-z]{1,}$/i.test(e.target.value)){setCapabilities(true);setMotionMenu(false);}else setCapabilities(false);}} rows={2} maxLength={1500} required disabled={p.busy}/><button aria-label={p.assistant==='robert'?'Send to Sanyu':'Send to Viola'} disabled={p.busy||!p.input.trim()}><AppGlyph name="send" size={20}/></button></form></footer>
  </section></div>,document.body);
 }

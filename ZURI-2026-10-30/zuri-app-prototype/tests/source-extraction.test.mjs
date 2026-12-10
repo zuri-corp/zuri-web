@@ -1,0 +1,5 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {extractUrl,extractTavily} from '../supabase/functions/_shared/tavily.ts';
+test('extraction rejects unsafe addresses and X',()=>{for(const url of ['http://example.com','https://127.0.0.1/a','https://localhost/a','https://private.internal/a','https://x.com/post','https://user:pass@example.com'])assert.throws(()=>extractUrl(url));assert.equal(extractUrl('https://example.org/path#part'),'https://example.org/path');});
+test('extraction returns only the requested result and handles unavailable pages',async()=>{let request;const text=await extractTavily('https://example.org/path','secret',async(url,init)=>{request={url,init};return new Response(JSON.stringify({results:[{url:'https://example.org/path',raw_content:'Article text'}]}),{status:200});});assert.equal(text,'Article text');assert.equal(request.url,'https://api.tavily.com/extract');assert.equal(request.init.body.includes('secret'),false);await assert.rejects(extractTavily('https://example.org/path','secret',async()=>new Response(JSON.stringify({results:[]}),{status:200})),/extract_unavailable/);});
