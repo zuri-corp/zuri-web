@@ -27,7 +27,7 @@ type Message={role:'user'|'assistant';content:string;sources?:KnowledgeSource[];
 type Props=Pick<MobileProps,'data'|'update'|'go'|'open'|'notify'> & {assistant:'viola'|'robert';workspace:ConversationWorkspace;onAssistant:(value:'viola'|'robert')=>void;onContextSelect:(context:ConversationContext)=>boolean;onContextRemove:(context:ConversationContext)=>void;visible:boolean;onRestore:(id:string)=>Promise<void>;compact:boolean;themeKey:string;canPublish:boolean;onClose:()=>void;input:string;setInput:(s:string)=>void;messages:Message[];intent:ConversationIntent|null;currentSpace?:string;onReset:()=>void;enabled:boolean|null;busy:boolean;error:string;onAsk:()=>void;onAskWeb:()=>void;};
 
 export default function ViolaWorkbox(p:Props){
- const [research,setResearch]=useState(false);
+ const [research,setResearch]=useState(false),[webMode,setWebMode]=useState(false);
  const [history,setHistory]=useState<{id:string;assistant:string;title:string}[]|null>(null),[historyError,setHistoryError]=useState('');
  const [fullMode,setFullMode]=useState(!p.compact);
  const [theme,setTheme]=useState<Record<string,string>>({});
@@ -111,6 +111,7 @@ export default function ViolaWorkbox(p:Props){
  function removeMedia(){setMedia(current=>{if(current?.url)URL.revokeObjectURL(current.url);return null;});}
  function submit(){
   if(!p.input.trim()||p.busy)return;
+  if(attachment&&webMode){setError('Remove the note before searching. Web search sends your question to the search provider.');return;}
   if(attachment){
    const withNote=p.input.trim()+'\n\nAttached note ('+attachment.name+'):\n'+attachment.text;
    if(withNote.length>1500){setError('Shorten your message or note to fit 1,500 characters together.');return;}
@@ -119,6 +120,12 @@ export default function ViolaWorkbox(p:Props){
    setError('Your note is included below. Review it, then send.');return;
   }
   const request=p.input.trim();
+  if(webMode){
+   if(!p.canPublish||!p.enabled){setError('Sign in and connect Viola to search the web.');return;}
+   if(media){setError('Remove the attachment before searching. The search sends only your question to the web.');return;}
+   if(request.length>500){setError('Shorten the web search to 500 characters.');return;}
+   setError('');setWebMode(false);setTurns([]);p.onAskWeb();return;
+  }
   if(/^(?:save|record|keep)\s+(?:this\s+)?(?:in|to)\s+lore[.!]*$/i.test(request)){recordToLore();p.setInput('');return;}
   if(/^(?:new topic|start over|clear chat|change topic)[.!\s]*$/i.test(request)){newTopic();return;}
   const greet=/^(?:hi|hey|hello|good morning|good afternoon|good evening)(?:\s+viola)?[.!]*$/i.test(request);
@@ -252,6 +259,7 @@ export default function ViolaWorkbox(p:Props){
   {turns.map((m,i)=><div key={'local'+i} className={m.role==='user'?'vw-user':'vw-ai-message'}><p>{m.content}</p></div>)}
   {p.messages.map((m,i)=><div key={'ai'+i} className={m.role==='user'?'vw-user':'vw-ai-message'}>
    {!!m.sources?.length?<SourceDisplay content={m.content} sources={m.sources.map(s=>({...s,kind:s.kind||'knowledge' as const}))}/>:<p>{m.content}</p>}
+   {i===p.messages.length-1&&m.role==='assistant'&&p.canPublish&&/\b(?:do not|don't|cannot|can.t|unable to|no access)\b.{0,100}\b(?:live|current|news|web|internet|search|headlines)\b/i.test(m.content)&&p.messages.slice(0,i).some(item=>item.role==='user')&&<button type="button" className="vw-search-retry" onClick={()=>{const previous=[...p.messages.slice(0,i)].reverse().find(item=>item.role==='user');if(previous){p.setInput(previous.content);setWebMode(true);input.current?.focus();}}}><AppGlyph name="Find" size={16}/> Retry with web search</button>}
    {i===p.messages.length-1&&!!m.events?.length&&<section className="vw-events" aria-label="Verified event matches">{m.events.map(eventCard)}</section>}
    {i===p.messages.length-1&&!!m.pings?.length&&<section className="vw-pings" aria-label="Visible Motion Ping matches">{m.pings.map(pingCard)}</section>}
   </div>)}
@@ -300,6 +308,6 @@ export default function ViolaWorkbox(p:Props){
   p.setInput(p.input.replace(/(?:^|\s)@[a-z]*$/i,'').trim());setError('');setCapabilities(false);input.current?.focus();
  }}/>}
  {motionMenu&&<div className="vw-motion-choices" aria-label="Create in Motion"><button type="button" onClick={()=>createMotion('ping')}>Create Ping</button><button type="button" onClick={()=>createMotion('event')}>Create Event</button><button type="button" onClick={()=>{p.onClose();p.open('new-task','new');}}>Add Planner task</button></div>}
- {p.canPublish&&<div className="vw-web-answer"><button type="button" disabled={p.busy||!p.input.trim()||p.input.trim().length>500} onClick={()=>p.onAskWeb()}><AppGlyph name="Find" size={16}/> Search web and answer</button><small> Sends your message as a web search and uses research credits.</small></div>}<form onSubmit={e=>{e.preventDefault();submit();}}><textarea ref={input} aria-label={p.assistant==='robert'?'Message Sanyu':'Message Viola'} placeholder="What do you wanna get done?" value={p.input} onChange={e=>{p.setInput(e.target.value);setApproval('');if(/(?:^|\s)@[a-z]{1,}$/i.test(e.target.value)){setCapabilities(true);setMotionMenu(false);}else setCapabilities(false);}} rows={2} maxLength={1500} required disabled={p.busy}/><button aria-label={p.assistant==='robert'?'Send to Sanyu':'Send to Viola'} disabled={p.busy||!p.input.trim()}><AppGlyph name="send" size={20}/></button></form></footer>
+ <div className="vw-web-answer"><button type="button" disabled={p.busy||!p.canPublish} aria-pressed={webMode} onClick={()=>{setWebMode(value=>!value);setError('');input.current?.focus();}}><AppGlyph name="Find" size={16}/> {webMode?'Web search on':'Search web'}</button>{webMode?<small>Your next message goes to web search and uses research credits.</small>:!p.canPublish?<small>Sign in to search the web.</small>:/\b(?:latest|today|current|recent|news|headlines)\b/i.test(p.input)?<small>Looking for current information? Turn on web search.</small>:null}</div><form onSubmit={e=>{e.preventDefault();submit();}}><textarea ref={input} aria-label={p.assistant==='robert'?'Message Sanyu':'Message Viola'} placeholder="What do you wanna get done?" value={p.input} onChange={e=>{p.setInput(e.target.value);setApproval('');if(/(?:^|\s)@[a-z]{1,}$/i.test(e.target.value)){setCapabilities(true);setMotionMenu(false);}else setCapabilities(false);}} rows={2} maxLength={1500} required disabled={p.busy}/><button aria-label={webMode?'Search web and send':p.assistant==='robert'?'Send to Sanyu':'Send to Viola'} disabled={p.busy||!p.input.trim()}><AppGlyph name="send" size={20}/></button></form></footer>
  </section></div>,document.body);
 }

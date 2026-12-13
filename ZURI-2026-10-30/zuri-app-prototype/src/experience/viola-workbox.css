@@ -151,3 +151,7 @@
 .vw-host .vw-box .vw-ai-message{margin-right:auto;background:var(--zs-raised,#303040);border-radius:18px 18px 18px 5px}
 .vw-host .vw-box .vw-ai-message p{margin:0;color:inherit;line-height:1.55}
 .vw-history{display:flex;flex-direction:column;gap:6px;padding:12px;max-height:32%;overflow:auto;background:var(--zs-surface);color:var(--zs-text);border-bottom:1px solid var(--zs-border)}.vw-history button{padding:10px;border-radius:10px;background:var(--zs-raised);color:var(--zs-text);text-align:left}
+/* Compact conversations remain nonblocking and resizable on larger screens. */
+@media(min-width:800px){.vw-host .vw-box:not(.vw-full-mode){left:auto;right:16px;transform:none;width:min(440px,calc(100% - 32px));height:min(70%,680px);resize:vertical;overflow:auto}}
+@supports(height:100dvh){.vw-host{height:100dvh}}
+.vw-web-answer{display:flex;align-items:center;gap:8px;padding:0 4px 7px;min-width:0}.vw-web-answer button,.vw-search-retry{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid var(--zs-border,#a98cc8);border-radius:999px;color:var(--zs-text,#fff);background:var(--zs-surface,#252037);font:inherit;font-size:12px}.vw-web-answer button[aria-pressed=true]{border-color:var(--zs-accent,#bc9bf2);background:color-mix(in srgb,var(--zs-accent,#bc9bf2) 22%,var(--zs-surface,#252037))}.vw-web-answer small{min-width:0;color:var(--zs-muted,#b8adc7);font-size:11px;line-height:1.3}.vw-search-retry{margin-top:8px}
