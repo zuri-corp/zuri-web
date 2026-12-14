@@ -1,6 +1,6 @@
 import {boundary,identity,reply,env} from '../_shared/auth.ts';
 import {edgeJson} from '../../../src/lib/backend/edge.ts';
-import {searchTavilyWithUsage,tavilySearchBody,extractUrl,extractTavilyWithUsage,crawlTavily} from '../_shared/tavily.ts';
+import {researchFailure,searchTavilyWithUsage,tavilySearchBody,extractUrl,extractTavilyWithUsage,crawlTavily} from '../_shared/tavily.ts';
 import {reserveResearch,settleResearch,type ResearchOperation} from '../_shared/researchLedger.ts';
 export async function handler(request:Request){
  let headers:Record<string,string>={};
@@ -22,6 +22,6 @@ export async function handler(request:Request){
   }catch(error){try{await settleResearch(admin,reservation,null,'unknown');}catch{/* Reservation remains held if settlement fails. */}throw error;}
   await settleResearch(admin,reservation,credits,credits===null?'unknown':'succeeded');
   return reply({...result,credits,provider:'Tavily'},200,headers);
- }catch(error){const code=error instanceof Error?error.message:'';if(code==='auth')return reply({error:'Sign in to ZURI.'},401,headers);if(['origin','verified'].includes(code))return reply({error:'This request is not permitted.'},403,headers);if(['query','url','json','size','content'].includes(code))return reply({error:'Check the search or source address and try again.'},400,headers);if(code==='research_limit')return reply({error:'Research is unavailable or the daily budget has been reached.'},429,headers);if(code==='extract_unavailable')return reply({error:'This page could not be read. You can open the original website.'},422,headers);if(code==='usage_unconfirmed')return reply({error:'Research usage could not be confirmed. Please try later.'},503,headers);return reply({error:'Web research could not be completed. Try again later.'},503,headers);}
+ }catch(error){const code=error instanceof Error?error.message:'';if(code==='auth')return reply({error:'Sign in to ZURI.'},401,headers);if(['origin','verified'].includes(code))return reply({error:'This request is not permitted.'},403,headers);if(['query','url','json','size','content'].includes(code))return reply({error:'Check the search or source address and try again.'},400,headers);if(code==='research_limit')return reply({error:'Research is unavailable or the daily budget has been reached.'},429,headers);if(code==='extract_unavailable')return reply({error:'This page could not be read. You can open the original website.'},422,headers);if(code==='usage_unconfirmed')return reply({error:'Research usage could not be confirmed. Please try later.'},503,headers);return reply({error:researchFailure(error)},503,headers);}
 }
 Deno.serve(handler);

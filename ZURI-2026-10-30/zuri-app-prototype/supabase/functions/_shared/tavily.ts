@@ -1,4 +1,33 @@
 import {providerCredits} from './researchLedger.ts';
+// Only return known failure categories. Provider bodies can contain private search data.
+export function researchFailure(error:unknown):string{
+ const code=error instanceof Error?error.message:'';
+ switch(code){
+  case 'provider_auth':return 'Tavily rejected the search credentials. ZURI needs to check its API key.';
+  case 'provider_forbidden':return 'Tavily denied access to this request (403).';
+  case 'provider_budget':return 'Tavily reported a usage limit. Check the search plan before retrying.';
+  case 'provider_rate':return 'Tavily is rate limiting searches. Try again later.';
+  case 'provider_input':return 'Tavily rejected the request format. Try a shorter question.';
+  case 'provider_response':return 'The search provider returned an unreadable response. Usage may be unconfirmed.';
+  case 'provider_network':return 'ZURI could not reach Tavily. Usage may be unconfirmed.';
+  case 'provider_unavailable':return 'Tavily is unavailable. Try again later.';
+  case 'usage_unconfirmed':return 'Research usage could not be confirmed. Please try later.';
+  default:return 'Web research could not be completed. The request may have used credits.';
+ }
+}
+async function tavilyRequest(request:typeof fetch,operation:'search'|'extract'|'crawl',key:string,body:unknown){
+ const token=key.trim().replace(/^(['"])(.*)\1$/,'$2').replace(/^Bearer\s+/i,'').trim();
+ if(!token||/\s/.test(token))throw Error('provider_auth');
+ let response:Response;
+ try{
+  response=await request('https://api.tavily.com/'+operation,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(operation==='crawl'?35000:20000),redirect:'error',cache:'no-store'});
+ }catch{throw Error('provider_network');}
+ if(!response.ok){
+  const codes:Record<number,string>={400:'provider_input',401:'provider_auth',403:'provider_forbidden',422:'provider_input',429:'provider_rate',432:'provider_budget',433:'provider_budget'};
+  throw Error(codes[response.status]||'provider_unavailable');
+ }
+ try{return await response.json();}catch{throw Error('provider_response');}
+}
 export type TavilySource={title:string;url:string;snippet:string};
 export function tavilySearchBody(query:string){
  const text=query.trim();if(text.length<2||text.length>500)throw Error('query');
@@ -17,8 +46,8 @@ export function readTavilySources(value:unknown):TavilySource[]{
 }
 export async function searchTavilyWithUsage(query:string,key:string,request:typeof fetch=fetch):Promise<{sources:TavilySource[];credits:number|null}>{
  const body=tavilySearchBody(query);if(!key)throw Error('unconfigured');
- const response=await request('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000),redirect:'error',cache:'no-store'});
- if(!response.ok)throw Error('provider_unavailable');const provider=await response.json();return {sources:readTavilySources(provider),credits:providerCredits(provider)};
+ const provider=await tavilyRequest(request,'search',key,body);
+ return {sources:readTavilySources(provider),credits:providerCredits(provider)};
 }
 export async function searchTavily(query:string,key:string,request:typeof fetch=fetch):Promise<TavilySource[]>{return (await searchTavilyWithUsage(query,key,request)).sources;}
 export function extractUrl(value:string):string {
@@ -29,8 +58,7 @@ export function extractUrl(value:string):string {
 }
 export async function extractTavilyWithUsage(url:string,key:string,request:typeof fetch=fetch):Promise<{content:string;credits:number|null}>{
  const safe=extractUrl(url);if(!key)throw Error('unconfigured');
- const response=await request('https://api.tavily.com/extract',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({urls:[safe],extract_depth:'basic',format:'text',include_images:false,include_usage:true}),signal:AbortSignal.timeout(20000),redirect:'error',cache:'no-store'});
- if(!response.ok)throw Error('provider_unavailable');const body=await response.json();
+ const body=await tavilyRequest(request,'extract',key,{urls:[safe],extract_depth:'basic',format:'text',include_images:false,include_usage:true});
  const rows=Array.isArray(body?.results)?body.results:[];const result=rows.find((row:{url?:unknown;raw_content?:unknown})=>row.url===safe&&typeof row.raw_content==='string');
  if(!result||!result.raw_content.trim())throw Error('extract_unavailable');return {content:result.raw_content.slice(0,60000),credits:providerCredits(body)};
 }
@@ -48,6 +76,5 @@ export function readCrawlResults(value:unknown,root:string):{pages:CrawledPage[]
 }
 export async function crawlTavily(url:string,key:string,request:typeof fetch=fetch):Promise<{pages:CrawledPage[];credits:number|null}>{
  const body=crawlBody(url);if(!key)throw Error('unconfigured');
- const response=await request('https://api.tavily.com/crawl',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(35000),redirect:'error',cache:'no-store'});
- if(!response.ok)throw Error('provider_unavailable');return readCrawlResults(await response.json(),body.url);
+ return readCrawlResults(await tavilyRequest(request,'crawl',key,body),body.url);
 }
