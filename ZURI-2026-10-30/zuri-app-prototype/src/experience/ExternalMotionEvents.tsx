@@ -63,6 +63,7 @@ export default function ExternalMotionEvents({onOpen}:{onOpen:(id:string)=>void}
       {filtered.slice(0, shown).map(event => <EventCard key={event.id} event={event} onOpen={()=>onOpen(event.id)}/>)}
       </div>
       {filtered.length > shown && <button type="button" className="cw-link" onClick={() => setShown(value => value + 12)}>Show more events ({filtered.length - shown} remaining)</button>}
+      <p className="cw-quicket-discovery"><a className="cw-link" href="https://www.quicket.co.ug/events/uganda/" target="_blank" rel="noopener noreferrer">Explore more events on Quicket ↗</a><small> Opens Quicket’s current Uganda listings. Events shown there may not yet appear in ZURI.</small></p>
     </section>
   )
 }
